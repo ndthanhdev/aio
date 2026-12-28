@@ -106,5 +106,5 @@
 		"msgpackr": "^1.11.9",
 		"ordered-binary": "^1.6.1"
 	},
-	"packageManager": "yarn@4.10.3"
+	"packageManager": "yarn@4.19.0"
 }

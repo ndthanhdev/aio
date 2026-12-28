@@ -15,6 +15,8 @@ const Constants = {
 		dev: false,
 		dir: false,
 		dirs: false,
+		doc: false,
+		docs: false,
 		env: false,
 		envs: false,
 		prod: false,

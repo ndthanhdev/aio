@@ -47,6 +47,14 @@ tasks:
     script: $projectRoot/moon-tasks/compose-down.ts
     options:
       runInCI: false
+  compose-eval:
+    type: run
+    toolchain: node
+    command: $projectRoot/moon-tasks/compose-eval.ts
+    options:
+      cache: false
+      outputStyle: stream
+      runInCI: false
   check:
     preset: utility
     deps:

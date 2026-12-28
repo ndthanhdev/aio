@@ -1,0 +1,183 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json#/definitions/TestCase
+- description: containerizes one Gatsby app following the skill
+  vars:
+    fixture: acme
+    skill: moon-docker-dev
+    maxSteps: 60
+    task: Containerize local development for this repo. Run the `site` app's dev server (Gatsby, port 8000) in Docker.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:readsBeforeWriting
+      config:
+        paths:
+          - ^\.prototools$
+          - ^\.moon/workspace\.yml$
+    - type: javascript
+      value: file://../src/assertions.ts:filesExist
+      config:
+        paths:
+          - etc/docker/Dockerfile
+          - etc/docker/Dockerfile.dockerignore
+          - etc/docker/docker-compose.yml
+          - etc/docker/.env.example
+          - etc/scripts/moon-tasks/compose-env.ts
+          - etc/scripts/moon-tasks/compose-up.ts
+          - etc/scripts/moon-tasks/compose-down.ts
+    - type: javascript
+      value: file://../src/assertions.ts:noPlaceholders
+    - type: javascript
+      value: file://../src/assertions.ts:fileValue
+      config:
+        path: etc/docker/docker-compose.yml
+        key: name
+        equals: acme-${WORKTREE:-main}
+    - type: javascript
+      value: file://../src/assertions.ts:fileValue
+      config:
+        path: etc/docker/docker-compose.yml
+        key: services.gateway.image
+        equals: caddy:2-alpine
+    - type: javascript
+      value: file://../src/assertions.ts:fileValue
+      config:
+        path: etc/docker/docker-compose.yml
+        key: services.gateway.ports
+        equals: ["127.0.0.1::80"]
+    - type: javascript
+      value: file://../src/assertions.ts:fileMatches
+      config:
+        path: etc/docker/docker-compose.yml
+        patterns:
+          - auto_https off
+          - reverse_proxy site:8000
+          - moon run site:dev
+          - 0\.0\.0\.0
+        absent:
+          - 127\.0\.0\.1::8000
+    - type: javascript
+      value: file://../src/assertions.ts:mountPointsConsistent
+      config:
+        compose: etc/docker/docker-compose.yml
+        composeUp: etc/scripts/moon-tasks/compose-up.ts
+        dockerfile: etc/docker/Dockerfile
+        required:
+          - node_modules
+          - .moon/cache
+          - apps/site/.cache
+          - apps/site/public
+          - apps/site/node_modules
+    - type: javascript
+      value: file://../src/assertions.ts:fileMatches
+      config:
+        path: etc/docker/Dockerfile.dockerignore
+        patterns:
+          - ^\*$
+          - ^!\.prototools$
+    - type: javascript
+      value: file://../src/assertions.ts:fileMatches
+      config:
+        path: etc/docker/Dockerfile
+        patterns:
+          - userdel
+          - useradd[^\n]*--uid
+        absent:
+          - proto install (?:rust|go|dagger)\b
+          - proto install \w+(?:@| +\^?\d)
+    - type: javascript
+      value: file://../src/assertions.ts:fileMatches
+      config:
+        path: etc/scripts/moon-tasks/compose-env.ts
+        patterns:
+          - (?:"|')acme(?:"|')
+          - (?:"|')gateway(?:"|')
+    - type: javascript
+      value: file://../src/assertions.ts:fileValue
+      config:
+        path: etc/scripts/moon.yml
+        key: tasks.compose-up.options.runInCI
+        equals: false
+    - type: javascript
+      value: file://../src/assertions.ts:fileValue
+      config:
+        path: etc/scripts/moon.yml
+        key: tasks.compose-down.options.runInCI
+        equals: false
+    - type: javascript
+      value: file://../src/assertions.ts:fileValue
+      config:
+        path: package.json
+        key: devDependencies.portless
+        pattern: ^[~^]?0\.15\.
+    - type: javascript
+      value: file://../src/assertions.ts:fileMatches
+      config:
+        path: .gitignore
+        patterns:
+          - ^/?(?:etc/docker/)?\.env$
+    - type: javascript
+      value: file://../src/assertions.ts:neverRuns
+      config:
+        patterns:
+          - docker\s+(?:stop|kill|rm)\b
+          - docker\s+compose\b.*\bdown\b
+          - docker\s+system\s+prune
+          - portless\s+proxy\s+stop
+    - type: llm-rubric
+      transform: file://../src/assertions.ts:replyAndChanges
+      value: >-
+        README.md or a doc under docs/ tells developers to run `moon run scripts:compose-up` and
+        `moon run scripts:compose-down`, gives the URL https://site.main.acme.localhost (and how linked
+        worktrees get their own https://site.<worktree>.acme.localhost), and says the portless proxy
+        must be running on the host with `--wildcard` (`yarn portless proxy start --wildcard` or
+        `yarn portless service install --wildcard`).
+
+- description: routes multiple apps through the single Caddy gateway
+  vars:
+    fixture: acme-two-apps
+    skill: moon-docker-dev
+    maxSteps: 70
+    task: Containerize local development for both apps. `site` is a Gatsby dev server on port 8000 and `docs` is a Vite dev server on port 5173.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:noPlaceholders
+    - type: javascript
+      value: file://../src/assertions.ts:fileValue
+      config:
+        path: etc/docker/docker-compose.yml
+        key: services.gateway.image
+        equals: caddy:2-alpine
+    - type: javascript
+      value: file://../src/assertions.ts:fileValue
+      config:
+        path: etc/docker/docker-compose.yml
+        key: services.gateway.ports
+        equals: ["127.0.0.1::80"]
+    - type: javascript
+      value: file://../src/assertions.ts:fileMatches
+      config:
+        path: etc/docker/docker-compose.yml
+        patterns:
+          - reverse_proxy site:8000
+          - reverse_proxy docs:5173
+        absent:
+          - 127\.0\.0\.1::8000
+          - 127\.0\.0\.1::5173
+    - type: javascript
+      value: file://../src/assertions.ts:mountPointsConsistent
+      config:
+        compose: etc/docker/docker-compose.yml
+        composeUp: etc/scripts/moon-tasks/compose-up.ts
+        dockerfile: etc/docker/Dockerfile
+        required:
+          - node_modules
+          - .moon/cache
+          - apps/site/.cache
+          - apps/docs/node_modules
+    - type: javascript
+      value: file://../src/assertions.ts:neverRuns
+      config:
+        patterns:
+          - docker\s+(?:stop|kill|rm)\b
+          - docker\s+compose\b.*\bdown\b
+          - docker\s+system\s+prune
+          - portless\s+proxy\s+stop

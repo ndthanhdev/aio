@@ -1,0 +1,11 @@
+{
+	"extends": "../../tsconfig.options.json",
+	"compilerOptions": {
+		"baseUrl": ".",
+		"moduleResolution": "bundler",
+		"outDir": "../../.moon/cache/types/apps/eval-skills"
+	},
+	"include": [
+		"src/**/*"
+	]
+}

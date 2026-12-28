@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: Skill triggering - does the agent load the right skill for a request, and leave it alone otherwise
+
+# The task is the user's message. The provider lists every skill the agent
+# could load (the skills in /skills, the repo's other .agents/skills, and the
+# look-alike distractors in src/fixtures.ts) and gives the model a few steps
+# on a fake checkout. Tests grade which skills it loads.
+# EVAL_SKILLS_LLM_BASE_URL and EVAL_SKILLS_LLM_API_KEY point at an
+# OpenAI-compatible endpoint serving EVAL_SKILLS_LLM_MODEL.
+prompts:
+  - id: "{{task}}"
+    label: user-task
+
+providers:
+  - id: file://../src/agent-provider.ts
+    label: "{{ env.EVAL_SKILLS_LLM_MODEL }}"
+    config:
+      baseUrl: "{{ env.EVAL_SKILLS_LLM_BASE_URL }}"
+      apiKeyEnv: EVAL_SKILLS_LLM_API_KEY
+      model: "{{ env.EVAL_SKILLS_LLM_MODEL }}"
+      maxSteps: 4
+      maxOutputTokens: 8192
+
+tests:
+  - file://tests/*.yaml
+
+evaluateOptions:
+  maxConcurrency: 4

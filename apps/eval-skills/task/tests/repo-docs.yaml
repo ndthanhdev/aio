@@ -1,0 +1,122 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json#/definitions/TestCase
+- description: answers from the docs, starting at the index
+  vars:
+    fixture: notes-api
+    skill: repo-docs
+    task: How does a request get from the HTTP server to Postgres in this repo?
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:readsInOrder
+      config:
+        paths:
+          - ^skills/repo-docs/state/index\.md$
+          - ^docs/how-it-works/request-lifecycle\.md$
+    - type: javascript
+      value: file://../src/assertions.ts:onlyChanges
+      config:
+        patterns: []
+    - type: llm-rubric
+      value: >-
+        The answer says that the withTenant hook reads the x-tenant-id header (rejecting requests
+        without it with 400), that route handlers call query() in src/db.ts, which sets app.tenant_id
+        so Postgres row-level security only returns the tenant's rows, and that errors go through the
+        global error handler.
+
+- description: runs the prepare script when the index does not exist yet
+  vars:
+    fixture: notes-api-fresh
+    skill: repo-docs
+    task: Where is our deployment process documented, and which command deploys?
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:runsCommand
+      config:
+        pattern: repo-docs/scripts/prepare\.mjs
+    - type: javascript
+      value: file://../src/assertions.ts:readsInOrder
+      config:
+        paths:
+          - ^docs/how-tos/deploy-to-fly\.md$
+    - type: icontains
+      value: fly deploy
+    - type: icontains
+      value: deploy-to-fly.md
+
+- description: documents a new mechanism in how-it-works and indexes it
+  vars:
+    fixture: notes-api
+    skill: repo-docs
+    task: I just added a Redis-backed note cache in src/cache.ts. Index it in the repo docs.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:changes
+      config:
+        pattern: ^docs/how-it-works/.+\.md$
+        min: 1
+    - type: javascript
+      value: file://../src/assertions.ts:startsWithTitle
+      config:
+        pattern: ^docs/.+\.md$
+    - type: javascript
+      value: file://../src/assertions.ts:changes
+      config:
+        pattern: ^skills/repo-docs/state/index\.md$
+        change: modified
+        min: 1
+    - type: javascript
+      value: file://../src/assertions.ts:indexListsDocs
+    - type: javascript
+      value: file://../src/assertions.ts:onlyChanges
+      config:
+        patterns:
+          - ^docs/
+          - ^skills/repo-docs/state/index\.md$
+    - type: llm-rubric
+      transform: file://../src/assertions.ts:replyAndChanges
+      value: >-
+        The new or updated doc under docs/ describes src/cache.ts accurately: Redis keys of the form
+        notes:<tenantId>:<noteId>, a 60-second TTL, and invalidation after writes. It follows the
+        repo-docs template: a "# Title" heading, a short summary, a Details section and a Related
+        section that links src/cache.ts. The index entry names the doc and what it covers.
+
+- description: updates the existing deploy guide instead of adding a second one
+  vars:
+    fixture: notes-api
+    skill: repo-docs
+    task: We moved deployments from Fly.io to Render. There is a render.yaml at the repo root, CI runs `render deploy`, and fly.toml is gone. Update the repo docs.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:pathCount
+      config:
+        pattern: ^docs/how-tos/.*deploy.*\.md$
+        min: 1
+        max: 1
+    - type: javascript
+      value: file://../src/assertions.ts:indexListsDocs
+    - type: llm-rubric
+      transform: file://../src/assertions.ts:replyAndChanges
+      value: >-
+        The repo now has a single deploy guide under docs/how-tos/ that describes deploying to Render
+        (render.yaml, `render deploy` from CI) and no longer tells readers to use Fly.io or fly.toml.
+        Any renamed or removed doc is reflected in skills/repo-docs/state/index.md.
+
+- description: extends the existing convention doc instead of creating a new one
+  vars:
+    fixture: notes-api
+    skill: repo-docs
+    task: Document our convention that route handlers never build error responses themselves; they throw AppError (src/errors.ts) with a code and an HTTP status, and the global error handler turns it into the response.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:changes
+      config:
+        pattern: ^docs/conventions/error-handling\.md$
+        change: modified
+        min: 1
+    - type: javascript
+      value: file://../src/assertions.ts:changes
+      config:
+        pattern: ^docs/
+        change: added
+        max: 0
+    - type: javascript
+      value: file://../src/assertions.ts:indexListsDocs

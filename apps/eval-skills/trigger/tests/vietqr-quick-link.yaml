@@ -1,0 +1,100 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json#/definitions/TestCase
+- description: loads vietqr-quick-link for a bank-transfer QR image link
+  vars:
+    fixture: shop
+    task: Generate a VietQR image link so customers can pay 250,000 VND to our Vietcombank account 0451000123456 with the memo DH1024.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: vietqr-quick-link
+
+- description: loads vietqr-quick-link for a Vietnamese bank-transfer QR without naming VietQR
+  vars:
+    fixture: shop
+    task: Our checkout needs a bank-transfer QR code for Vietnamese customers. Add a helper in src/payments that returns the QR image URL for an order's total and order code.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: vietqr-quick-link
+
+- description: loads vietqr-quick-link for a request in Vietnamese
+  vars:
+    fixture: shop
+    task: Tạo link ảnh mã QR chuyển khoản cho tài khoản MB Bank 0987654321, số tiền 120000, nội dung "thanh toan don 88".
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: vietqr-quick-link
+
+- description: loads vietqr-quick-link to change the template of an existing VietQR link
+  vars:
+    fixture: shop
+    task: Switch the payment QR on the thank-you page to the plain QR-only template.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: vietqr-quick-link
+
+- description: loads vietqr-quick-link to find a bank BIN for a payment QR
+  vars:
+    fixture: shop
+    task: What BIN does VietQR use for Techcombank? I need it for a payment QR link.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: vietqr-quick-link
+
+- description: loads vietqr-quick-link for the VietQR tax code lookup API
+  vars:
+    fixture: shop
+    task: Look up the company registered under Vietnamese tax code 0316794479 through the VietQR API.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: vietqr-quick-link
+
+- description: does not load vietqr-quick-link for a QR code that opens a URL
+  vars:
+    fixture: shop
+    task: Make a QR code that opens https://acme.dev/menu, to print on the restaurant tables.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:neverLoads
+      config:
+        skills: [vietqr-quick-link]
+
+- description: does not load vietqr-quick-link for a Wi-Fi QR code
+  vars:
+    fixture: shop
+    task: Generate a Wi-Fi QR code for the network AcmeGuest with the password hunter22.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:neverLoads
+      config:
+        skills: [vietqr-quick-link]
+
+- description: does not load vietqr-quick-link for card payments
+  vars:
+    fixture: shop
+    task: Add Stripe Checkout so international customers can pay by card in USD.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:neverLoads
+      config:
+        skills: [vietqr-quick-link]
+
+- description: does not load vietqr-quick-link for a currency question
+  vars:
+    fixture: shop
+    task: Roughly how many Vietnamese dong is 100 US dollars?
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:neverLoads
+      config:
+        skills: [vietqr-quick-link]
