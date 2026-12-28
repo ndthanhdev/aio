@@ -26,5 +26,6 @@ Visit [https://ndthanhdev.github.io](https://ndthanhdev.github.io) to see the we
 1. Install [proto](https://moonrepo.dev/docs/proto/install)
 2. Clone this repository
 3. Inside the repo, run `proto use` to lift up the development environment
-4. Run `moon site:dev` to start the development server, or `moon run scripts:compose-up` to run it in Docker in the background at `https://site.main.aio.localhost` instead (needs the [portless](https://portless.sh) proxy; start it once with `yarn portless service install`)
-5. Visit [docs](./docs) for more information
+4. Start the [portless](https://portless.sh) proxy once with `--wildcard`: `yarn portless service install --wildcard` (or `yarn portless proxy start --wildcard`)
+5. Run `moon run scripts:compose-up` to start the Caddy `gateway` (`https://main.aio.localhost`), `site` (`https://site.main.aio.localhost`), and the `eval-skills` viewer (`https://eval-skills.main.aio.localhost`) in Docker in the background. Run skill evals in Docker with `moon run scripts:compose-eval`, and stop everything with `moon run scripts:compose-down`.
+6. Visit [docs](./docs) for more information

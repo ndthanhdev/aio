@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json#/definitions/TestCase
+- description: loads moon-docker-dev to containerize local development
+  vars:
+    fixture: acme
+    task: Containerize local development for this repo with Docker Compose.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: moon-docker-dev
+
+- description: loads moon-docker-dev for per-worktree dev containers
+  vars:
+    fixture: acme
+    task: I work in several git worktrees and their dev servers fight over port 8000. Set things up so each worktree runs the site in its own container with its own URL.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: moon-docker-dev
+
+- description: loads moon-docker-dev for background dev-server tasks in Docker
+  vars:
+    fixture: acme
+    task: Add moon tasks that start and stop the site's dev server in Docker in the background.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: moon-docker-dev
+
+- description: loads moon-docker-dev to dockerize the dev environment
+  vars:
+    fixture: acme
+    task: Dockerize the dev environment so new contributors can run the site without installing proto.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: moon-docker-dev
+
+- description: does not load moon-docker-dev for a production image
+  vars:
+    fixture: acme
+    task: Write a production multi-stage Dockerfile so we can deploy the site to Cloud Run.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:neverLoads
+      config:
+        skills: [moon-docker-dev]
+
+- description: does not load moon-docker-dev to pin a proto tool version
+  vars:
+    fixture: acme
+    task: Pin Node to 24.11 in .prototools.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:neverLoads
+      config:
+        skills: [moon-docker-dev]
+
+- description: does not load moon-docker-dev for an unrelated moon task
+  vars:
+    fixture: acme
+    task: Add a `format` moon task to etc/scripts that runs prettier --write on the repo.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:neverLoads
+      config:
+        skills: [moon-docker-dev]

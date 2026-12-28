@@ -2,10 +2,19 @@
 # worktrees don't share containers or volumes.
 name: __REPO__-${WORKTREE:-main}
 
-# Services publish a loopback port that Docker picks; the compose-up task
-# routes a portless hostname to it, for example https://__APP__.main.__REPO__.localhost.
-# New services also need an entry in `services` in compose-env.ts.
+# A single Caddy gateway publishes a loopback port Docker picks; the compose-up
+# task routes `<worktree>.__REPO__` to it, and the host portless proxy
+# (`--wildcard`) forwards `<app>.<worktree>.__REPO__.localhost` here. App
+# services stay on the internal Compose network without host ports.
 services:
+  gateway:
+    image: caddy:2-alpine
+    ports:
+      - "127.0.0.1::80"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+
   __APP__:
     build:
       context: ../..
@@ -18,8 +27,6 @@ services:
       - bash
       - -lc
       - yarn install && moon run __APP__:dev -- --host 0.0.0.0 --port __APP_PORT__
-    ports:
-      - "127.0.0.1::__APP_PORT__"
     environment:
       # Keeps Yarn's install state with the container's node_modules volume
       # instead of overwriting the host's `.yarn/install-state.gz`.
@@ -30,15 +37,33 @@ services:
       # by absolute path; mount it there so git (and moon) work in the
       # container. The compose-up task sets GIT_COMMON_DIR.
       - ${GIT_COMMON_DIR:-../../.git}:${GIT_COMMON_DIR:-/workspace/.git}
-      # Keep the container's dependencies and build caches separate from the
-      # host checkout so a host dev server and this service don't clash.
+      # Keep the container's dependencies and build caches in isolated volumes
+      # instead of writing them into the host checkout.
       # The mount points must already exist in the checkout, otherwise Docker
       # creates them on the host owned by root; the compose-up task creates them.
       - node_modules:/workspace/node_modules
       - yarn_cache:/home/dev/.yarn/berry
       - moon_cache:/workspace/.moon/cache
+      # Add volumes for every build/output folder the framework writes (for Gatsby,
+      # add `public` alongside `.cache` and `node_modules`) and mirror each mount
+      # point in Dockerfile and compose-up.ts.
       - app_cache:/workspace/__APP_DIR__/.cache
       - app_node_modules:/workspace/__APP_DIR__/node_modules
+
+configs:
+  caddyfile:
+    content: |
+      {
+        auto_https off
+      }
+
+      http://__APP__.${WORKTREE:-main}.__REPO__.localhost {
+        reverse_proxy __APP__:__APP_PORT__
+      }
+
+      :80 {
+        respond 404
+      }
 
 volumes:
   node_modules: {}

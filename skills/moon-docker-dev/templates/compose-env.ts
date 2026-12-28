@@ -6,16 +6,9 @@ import { parseEnv } from "node:util";
 /** Prefix of compose project names and last label of portless routes. */
 export const projectName = "__REPO__";
 
-/**
- * Services in etc/docker/docker-compose.yml that get a portless route; keep
- * both in sync.
- */
-export const services = {
-	__APP__: { containerPort: __APP_PORT__, hostname: "__APP__" },
-} as const satisfies Record<
-	string,
-	{ containerPort: number; hostname: string }
->;
+/** Compose service and internal port for the Caddy reverse-proxy gateway. */
+export const gatewayService = "gateway";
+export const gatewayPort = 80;
 
 /** Variables etc/docker/docker-compose.yml reads. */
 export interface ComposeEnv {
@@ -26,8 +19,6 @@ export interface ComposeEnv {
 	GIT_COMMON_DIR: string;
 	WORKTREE: string;
 }
-
-export type ServiceName = keyof typeof services;
 
 export const getRepoRoot = async (
 	directory = process.cwd(),
@@ -73,9 +64,27 @@ export const getWorktreeName = async (directory: string): Promise<string> => {
 	return toLabel(path.basename(topLevel));
 };
 
-/** portless route for a service: `<app>.<worktree>.<repo>`, for example `<app>.main.<repo>`. */
-export const toRouteName = (worktree: string, service: ServiceName): string =>
-	[services[service].hostname, worktree, projectName].join(".");
+/**
+ * portless route for this worktree's Caddy gateway: `<worktree>.<repo>`, for
+ * example `main.<repo>`. With the host portless proxy running in `--wildcard`
+ * mode, `<app>.<worktree>.<repo>.localhost` falls back to this route.
+ */
+export const toRouteName = (worktree: string): string =>
+	[worktree, projectName].join(".");
+
+/**
+ * Reads the routed service hostnames from the inline Caddyfile in
+ * etc/docker/docker-compose.yml.
+ */
+export const getGatewayServices = async (
+	composeFile: string,
+): Promise<string[]> => {
+	const source = await fse.readFile(composeFile, "utf8");
+	const matches = [
+		...source.matchAll(/^\s*http:\/\/([a-z\d-]+)\.\$\{WORKTREE[^}]*\}\./gmu),
+	];
+	return [...new Set(matches.map((match) => match[1]))];
+};
 
 const getGitCommonDirectory = async (directory: string): Promise<string> => {
 	const output = await $({

@@ -1,9 +1,11 @@
 ---
 name: repo-docs
 description: >
-  Repository documentation management. Use this skill whenever you need to
-  work on the codebase — before making changes, find relevant docs first;
-  after making changes, index new knowledge back into docs.
+  Use this skill whenever working inside this repository: before changing code
+  (adding routes, features, or fixes), before answering questions about how the
+  repo works or its architecture, to locate existing docs, and after changes to
+  document or index new knowledge in docs/. Skip for general programming
+  questions or trivia unrelated to the repository.
 ---
 
 # repo-docs

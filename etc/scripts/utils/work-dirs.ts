@@ -8,12 +8,14 @@ const root = path.resolve(import.meta.dirname, "../../../");
 const apps = path.resolve(root, "apps");
 const etc = path.resolve(root, "etc");
 const counter = path.resolve(apps, "counter");
+const evalSkills = path.resolve(apps, "eval-skills");
 const recorder = path.resolve(apps, "recorder");
 const site = path.resolve(apps, "site");
 const docker = path.resolve(etc, "docker");
 const workflowRuntime = path.resolve(etc, "workflow-runtime");
 const scripts = path.resolve(etc, "scripts");
 const target = path.resolve(root, "target");
+const temporary = path.resolve(root, ".tmp");
 
 // eslint-disable-next-line unicorn/prevent-abbreviations
 export const workDirs = {
@@ -28,6 +30,9 @@ export const workDirs = {
 					},
 				},
 			},
+		},
+		evalSkills: {
+			path: evalSkills,
 		},
 		path: apps,
 		recorder: {
@@ -78,6 +83,12 @@ export const workDirs = {
 		path: target,
 		release: {
 			path: path.resolve(target, "release"),
+		},
+	},
+	temporary: {
+		path: temporary,
+		promptfoo: {
+			path: path.resolve(temporary, "promptfoo"),
 		},
 	},
 };

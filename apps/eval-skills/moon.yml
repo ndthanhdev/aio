@@ -1,0 +1,78 @@
+# yaml-language-server: $schema: 'https://moonrepo.dev/schemas/project.json'
+language: typescript
+fileGroups:
+  eval-sources:
+    - src/**/*
+    - /skills/**/*
+    - /.agents/skills/**/*
+# Every task stays local: `type: run` keeps them out of `moon check`, and
+# `runInCI: false` keeps them out of `moon ci`.
+tasks:
+  # Deterministic checks of the skills in /skills, and of the eval harness
+  # itself; no model involved.
+  static:
+    type: run
+    toolchain: node
+    command: tsx --test "src/**/*.test.ts"
+    inputs:
+      - "@group(eval-sources)"
+    options:
+      outputStyle: stream
+      runInCI: false
+  typecheck:
+    type: run
+    toolchain: node
+    command: tsc --noEmit
+    inputs:
+      - src/**/*
+    options:
+      runInCI: false
+  eval-trigger:
+    type: run
+    toolchain: node
+    options:
+      cache: false
+      envFile: /.env
+      outputStyle: stream
+      runInCI: false
+    env:
+      PROMPTFOO_CONFIG_DIR: $workspaceRoot/.tmp/promptfoo
+      PROMPTFOO_DISABLE_TELEMETRY: "1"
+      PROMPTFOO_DISABLE_UPDATE: "1"
+      PROMPTFOO_PASS_RATE_THRESHOLD: "90"
+    command: promptfoo eval --config trigger/promptfooconfig.yaml --output target/promptfoo/trigger/results.json --output target/promptfoo/trigger/report.html
+    inputs:
+      - trigger/**/*
+      - "@group(eval-sources)"
+  eval-task:
+    type: run
+    toolchain: node
+    options:
+      cache: false
+      envFile: /.env
+      outputStyle: stream
+      runInCI: false
+    env:
+      PROMPTFOO_CONFIG_DIR: $workspaceRoot/.tmp/promptfoo
+      PROMPTFOO_DISABLE_TELEMETRY: "1"
+      PROMPTFOO_DISABLE_UPDATE: "1"
+      PROMPTFOO_PASS_RATE_THRESHOLD: "90"
+    command: promptfoo eval --config task/promptfooconfig.yaml --output target/promptfoo/task/results.json --output target/promptfoo/task/report.html
+    inputs:
+      - task/**/*
+      - "@group(eval-sources)"
+  eval:
+    type: run
+    deps:
+      - ~:static
+      - ~:eval-trigger
+      - ~:eval-task
+    options:
+      runDepsInParallel: false
+      runInCI: false
+toolchains:
+  default: node
+project:
+  description: Evals for the agent skills in /skills
+  title: "@n8v/eval-skills"
+layer: tool

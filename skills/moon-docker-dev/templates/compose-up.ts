@@ -4,12 +4,13 @@ import fse from "fs-extra";
 import path from "node:path";
 
 import {
+	gatewayPort,
+	gatewayService,
 	getComposeEnv,
 	getComposeFile,
+	getGatewayServices,
 	getRepoRoot,
 	projectName,
-	type ServiceName,
-	services,
 	toRouteName,
 } from "./compose-env";
 
@@ -37,43 +38,41 @@ const portless = $({ cwd: repoRoot });
 
 await compose`docker compose -f ${composeFile} up --build --detach`;
 
-const routes = await Promise.all(
-	(Object.keys(services) as ServiceName[]).map(async (service) => {
-		const published = await compose({
-			quiet: true,
-		})`docker compose -f ${composeFile} port ${service} ${String(services[service].containerPort)}`;
-		const port = published.stdout.trim().split(":").at(-1) ?? "";
-		const route = toRouteName(composeEnv.WORKTREE, service);
+const published = await compose({
+	quiet: true,
+})`docker compose -f ${composeFile} port ${gatewayService} ${String(gatewayPort)}`;
+const port = published.stdout.trim().split(":").at(-1) ?? "";
+const route = toRouteName(composeEnv.WORKTREE);
 
-		try {
-			await portless`yarn portless alias ${route} ${port} --force`;
-		} catch (error) {
-			throw new Error(
-				`Could not register the portless route ${route}. Start the proxy with \`yarn portless proxy start\` (or \`yarn portless service install\` to start it at boot), then rerun.`,
-				{ cause: error },
-			);
-		}
-
-		return { route, service };
-	}),
-);
+try {
+	await portless`yarn portless alias ${route} ${port} --force`;
+} catch (error) {
+	throw new Error(
+		`Could not register the portless route ${route}. Start the proxy with \`yarn portless proxy start --wildcard\` (or \`yarn portless service install --wildcard\` to start it at boot), then rerun.`,
+		{ cause: error },
+	);
+}
 
 const list = await portless({ quiet: true })`yarn portless list`;
-const urls = routes.map(({ route, service }) => {
-	const url =
-		list.stdout
-			.split(/\s+/u)
-			.find(
-				(word) =>
-					/^https?:\/\//u.test(word) &&
-					new URL(word).hostname === `${route}.localhost`,
-			) ?? `https://${route}.localhost`;
+const gatewayUrl =
+	list.stdout
+		.split(/\s+/u)
+		.find(
+			(word) =>
+				/^https?:\/\//u.test(word) &&
+				new URL(word).hostname === `${route}.localhost`,
+		) ?? `https://${route}.localhost`;
 
-	return `${service}: ${url}`;
-});
+const parsedGatewayUrl = new URL(gatewayUrl);
+const routedServices = await getGatewayServices(composeFile);
+const urls = routedServices.map(
+	(service) =>
+		`${service}: ${parsedGatewayUrl.protocol}//${service}.${parsedGatewayUrl.host}`,
+);
 
 console.log(
 	[
+		`gateway: ${gatewayUrl}`,
 		...urls,
 		`logs: docker compose -f ${composeFile} -p ${projectName}-${composeEnv.WORKTREE} logs -f`,
 	].join("\n"),

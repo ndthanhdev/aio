@@ -25,6 +25,7 @@ RUN mkdir -p \
 		/workspace/apps/site/.cache \
 		/workspace/apps/site/public \
 		/workspace/apps/site/node_modules \
+		/workspace/apps/eval-skills/node_modules \
 		/home/dev/.yarn/berry \
 	&& chown -R dev:dev /workspace /home/dev
 

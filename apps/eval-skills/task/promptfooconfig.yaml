@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: Skill task quality - given the skill, does the agent do the job the way the skill says
+
+# Each test invokes one skill explicitly (vars.skill), as a user running
+# `/skill-name` would, and has the agent work on a fake checkout from
+# src/fixtures.ts. Deterministic assertions grade the files, commands and
+# reply; llm-rubric grades what rules can't, with the same model.
+prompts:
+  - id: "{{task}}"
+    label: user-task
+
+providers:
+  - id: file://../src/agent-provider.ts
+    label: "{{ env.EVAL_SKILLS_LLM_MODEL }}"
+    config:
+      baseUrl: "{{ env.EVAL_SKILLS_LLM_BASE_URL }}"
+      apiKeyEnv: EVAL_SKILLS_LLM_API_KEY
+      model: "{{ env.EVAL_SKILLS_LLM_MODEL }}"
+      maxSteps: 40
+      maxOutputTokens: 16384
+
+defaultTest:
+  options:
+    provider:
+      id: "openai:chat:{{ env.EVAL_SKILLS_LLM_MODEL }}"
+      config:
+        apiBaseUrl: "{{ env.EVAL_SKILLS_LLM_BASE_URL }}"
+        apiKeyEnvar: EVAL_SKILLS_LLM_API_KEY
+        max_tokens: 4096
+        response_format:
+          type: json_schema
+          json_schema:
+            name: grading_verdict
+            strict: true
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                pass:
+                  type: boolean
+                score:
+                  type: number
+              required:
+                - reason
+                - pass
+                - score
+              additionalProperties: false
+
+tests:
+  - file://tests/*.yaml
+
+evaluateOptions:
+  maxConcurrency: 4

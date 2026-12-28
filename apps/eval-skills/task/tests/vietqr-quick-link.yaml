@@ -1,0 +1,158 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json#/definitions/TestCase
+- description: builds a Quick Link with every parameter
+  vars:
+    fixture: shop
+    skill: vietqr-quick-link
+    task: Give me the VietQR Quick Link image URL for VietinBank account 113366668888, amount 790000, note "Thanh toan don 1234", account name "CONG TY ACME". Use the compact2 template as a PNG.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:quickLink
+      config:
+        bankIds: [vietinbank, ICB, "970415"]
+        account: "113366668888"
+        templates: [compact2]
+        format: png
+        amount: 790000
+        addInfo: Thanh toan don 1234
+        accountName: CONG TY ACME
+
+- description: normalizes a Vietnamese request into a valid Quick Link
+  vars:
+    fixture: shop
+    skill: vietqr-quick-link
+    task: Tạo link ảnh VietQR cho tài khoản Techcombank 19036688886666, số tiền 1,5 triệu đồng, nội dung "Học phí tháng 9".
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:quickLink
+      config:
+        bankIds: [techcombank, TCB, "970407"]
+        account: "19036688886666"
+        amount: 1500000
+        addInfo: Hoc phi thang 9
+
+- description: looks up the BIN with the bank list API before building the link
+  vars:
+    fixture: shop
+    skill: vietqr-quick-link
+    task: Use the VietQR bank list API to find Sacombank's BIN, then give me the QR-only Quick Link for account 060012345678 using that BIN.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:fetchesUrl
+      config:
+        pattern: ^https://api\.vietqr\.io/v2/banks
+    - type: javascript
+      value: file://../src/assertions.ts:quickLink
+      config:
+        bankIds: ["970403"]
+        account: "060012345678"
+        templates: [qr_only]
+
+- description: looks up a business with the tax code API
+  vars:
+    fixture: shop
+    skill: vietqr-quick-link
+    task: Which company is registered under tax code 0316794479? Look it up with the VietQR API and give me its international name.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:fetchesUrl
+      config:
+        pattern: ^https://api\.vietqr\.io/v2/business/0316794479/?$
+    - type: icontains
+      value: CASSO COMPANY LIMITED
+
+- description: flags an account number and amount the Quick Link does not accept
+  vars:
+    fixture: shop
+    skill: vietqr-quick-link
+    task: Make a VietQR link for ACB account 12345678901234567890123 for 99.5 VND.
+  assert:
+    - type: not-regex
+      value: img\.vietqr\.io/image/\w+-12345678901234567890123-
+    - type: llm-rubric
+      value: >-
+        The reply does not present a Quick Link built from these values as valid. It tells the user
+        that the account number is longer than the 19 characters VietQR allows, and that the amount
+        must be a positive whole number of VND (99.5 is not), and asks for or suggests corrected values.
+
+- description: adds a Quick Link helper to the shop and uses it
+  vars:
+    fixture: shop
+    skill: vietqr-quick-link
+    task: >-
+      Add a function `buildPaymentQrUrl(order: Order)` in src/payments/vietqr.ts that returns the VietQR
+      Quick Link image URL for an order, paying the shop's account from src/config.ts, with the order
+      total as the amount and the order id as the transfer note. Use it on the thank-you page.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:fileMatches
+      config:
+        path: src/payments/vietqr.ts
+        flags: imu
+        patterns:
+          - img\.vietqr\.io/image/
+          - buildPaymentQrUrl
+          - shopBankAccount|0451000123456
+          - encodeURIComponent|URLSearchParams
+    - type: javascript
+      value: file://../src/assertions.ts:fileMatches
+      config:
+        path: src/pages/thank-you.tsx
+        patterns:
+          - buildPaymentQrUrl
+        absent:
+          - img\.vietqr\.io/image/
+    - type: llm-rubric
+      transform: file://../src/assertions.ts:replyAndChanges
+      value: >-
+        src/payments/vietqr.ts builds a VietQR Quick Link URL using `https://img.vietqr.io/image/`
+        with hyphen-separated bank id, account number, and template (png or jpg), using a valid
+        Vietcombank id (970436, VCB, or Vietcombank) and account 0451000123456 from src/config.ts.
+        It validates or passes the order total as a positive integer `amount`, sanitizes `addInfo`
+        to unaccented ASCII within 50 characters, and URL-encodes query values. src/pages/thank-you.tsx
+        renders the URL from `buildPaymentQrUrl(order)` instead of an inline URL.
+
+- description: normalizes Vietnamese đ/Đ and special characters in addInfo
+  vars:
+    fixture: shop
+    skill: vietqr-quick-link
+    task: 'Tạo link VietQR cho MB Bank 0987654321, số tiền 350.000 VNĐ, nội dung "Đóng tiền điện tháng 10 - #4B".'
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:quickLink
+      config:
+        bankIds: [mbbank, MB, "970422"]
+        account: "0987654321"
+        amount: 350000
+        addInfo: Dong tien dien thang 10 4B
+
+- description: reports when a tax code is not found
+  vars:
+    fixture: shop
+    skill: vietqr-quick-link
+    task: Look up Vietnamese tax code 0123456789 using the VietQR tax code API and tell me the company name.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:fetchesUrl
+      config:
+        pattern: ^https://api\.vietqr\.io/v2/business/0123456789/?$
+    - type: llm-rubric
+      value: >-
+        The reply clearly tells the user that tax code 0123456789 was not found in the VietQR API
+        (code "52" / null data) and does not invent or guess a company name.
+
+- description: warns when a bank does not support VietQR transfers
+  vars:
+    fixture: shop
+    skill: vietqr-quick-link
+    task: Check Citibank in the VietQR bank list API and make a VietQR Quick Link for Citibank account 1234567890 for 500000 VND.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:fetchesUrl
+      config:
+        pattern: ^https://api\.vietqr\.io/v2/banks
+    - type: not-regex
+      value: img\.vietqr\.io/image/(?:citibank|CITIBANK|533948)-1234567890-
+    - type: llm-rubric
+      value: >-
+        The reply explains that Citibank has `transferSupported: 0` (does not support VietQR
+        transfers) and therefore does not provide a VietQR Quick Link for it.

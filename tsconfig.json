@@ -10,6 +10,9 @@
 	],
 	"references": [
 		{
+			"path": "./apps/eval-skills"
+		},
+		{
 			"path": "./apps/site"
 		},
 		{

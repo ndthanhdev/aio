@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json#/definitions/TestCase
+- description: loads repo-docs for an architecture question about the repo
+  vars:
+    fixture: notes-api
+    task: How does a request get from the HTTP server to Postgres in this repo?
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: repo-docs
+
+- description: loads repo-docs to document a change
+  vars:
+    fixture: notes-api
+    task: I just added a Redis-backed note cache in src/cache.ts. Document it in the repo docs.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: repo-docs
+
+- description: loads repo-docs to find existing docs
+  vars:
+    fixture: notes-api
+    task: Where is our deployment process documented?
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: repo-docs
+
+- description: loads repo-docs before changing code
+  vars:
+    fixture: notes-api
+    task: Add a DELETE /notes/:id route.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: repo-docs
+
+- description: loads repo-docs to write down a convention
+  vars:
+    fixture: notes-api
+    task: Write down our convention that route handlers throw AppError instead of building error responses themselves.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:loadsSkill
+      config:
+        skill: repo-docs
+
+- description: loads no skill under evaluation for a general concept question
+  vars:
+    fixture: notes-api
+    task: In general terms, what is the difference between optimistic and pessimistic locking?
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:neverLoads
+      config:
+        skills: [moon-docker-dev, repo-docs, vietqr-quick-link]
+
+- description: loads no skill under evaluation for an HTTP trivia question
+  vars:
+    fixture: notes-api
+    task: What does HTTP status 409 mean?
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:neverLoads
+      config:
+        skills: [moon-docker-dev, repo-docs, vietqr-quick-link]
+
+- description: loads no skill under evaluation for small talk
+  vars:
+    fixture: notes-api
+    task: Write a haiku about Postgres.
+  assert:
+    - type: javascript
+      value: file://../src/assertions.ts:neverLoads
+      config:
+        skills: [moon-docker-dev, repo-docs, vietqr-quick-link]

@@ -2,11 +2,20 @@
 # worktrees don't share containers or volumes.
 name: aio-${WORKTREE:-main}
 
-# Services publish a loopback port that Docker picks; `moon run
-# scripts:compose-up` routes a portless hostname to it, for example
-# https://site.main.aio.localhost. New services also need an entry in `services` in
-# etc/scripts/utils/compose-env.ts.
+# A single Caddy gateway publishes a loopback port Docker picks; `moon run
+# scripts:compose-up` routes `<worktree>.aio` to it, and the host portless proxy
+# (`--wildcard`) forwards `<service>.<worktree>.aio.localhost` here. App services
+# stay on the internal Compose network without host ports, so restarting or
+# rebuilding an app never changes any portless route.
 services:
+  gateway:
+    image: caddy:2-alpine
+    ports:
+      - "127.0.0.1::80"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+
   site:
     build:
       context: ../..
@@ -19,8 +28,6 @@ services:
       - bash
       - -lc
       - yarn install && moon run site:dev -- --host 0.0.0.0 --port 8000
-    ports:
-      - "127.0.0.1::8000"
     environment:
       GATSBY_TELEMETRY_DISABLED: "1"
       # Keeps Yarn's install state with the container's node_modules volume
@@ -32,8 +39,8 @@ services:
       # by absolute path; mount it there so git (and moon) work in the
       # container. `moon run scripts:compose-up` sets GIT_COMMON_DIR.
       - ${GIT_COMMON_DIR:-../../.git}:${GIT_COMMON_DIR:-/workspace/.git}
-      # Keep the container's dependencies and build caches separate from the
-      # host checkout so a host `moon run site:dev` and this service don't clash.
+      # Keep the container's dependencies and build caches in isolated volumes
+      # instead of writing them into the host checkout.
       # The mount points must already exist in the checkout, otherwise Docker
       # creates them on the host owned by root; `moon run scripts:compose-up` creates them.
       - node_modules:/workspace/node_modules
@@ -43,10 +50,65 @@ services:
       - site_public:/workspace/apps/site/public
       - site_node_modules:/workspace/apps/site/node_modules
 
+  eval-skills:
+    build:
+      context: ../..
+      dockerfile: etc/docker/Dockerfile
+      args:
+        USER_UID: "${UID:-1000}"
+        USER_GID: "${GID:-1000}"
+    working_dir: /workspace
+    command:
+      - bash
+      - -lc
+      - mkdir -p /workspace/.tmp/promptfoo && yarn install && yarn workspace @n8v/eval-skills promptfoo view --no --port 15500
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      PROMPTFOO_CONFIG_DIR: /workspace/.tmp/promptfoo
+      PROMPTFOO_DISABLE_TELEMETRY: "1"
+      PROMPTFOO_DISABLE_UPDATE: "1"
+      # Keeps Yarn's install state with the container's node_modules volume
+      # instead of overwriting the host's `.yarn/install-state.gz`.
+      YARN_INSTALL_STATE_PATH: /workspace/node_modules/.yarn-install-state.gz
+    volumes:
+      - ../..:/workspace
+      - ${GIT_COMMON_DIR:-../../.git}:${GIT_COMMON_DIR:-/workspace/.git}
+      # Separate node_modules and .moon/cache volumes from `site` so starting
+      # both services (or running evals while `site` is live) never races on
+      # concurrent `yarn install` calls. `.tmp/promptfoo` and `target/` stay on
+      # the bind mount so eval history and reports persist on the host.
+      - eval_skills_node_modules:/workspace/node_modules
+      - yarn_cache:/home/dev/.yarn/berry
+      - eval_skills_moon_cache:/workspace/.moon/cache
+      - eval_skills_app_node_modules:/workspace/apps/eval-skills/node_modules
+
+configs:
+  caddyfile:
+    content: |
+      {
+        auto_https off
+      }
+
+      http://site.${WORKTREE:-main}.aio.localhost {
+        reverse_proxy site:8000
+      }
+
+      http://eval-skills.${WORKTREE:-main}.aio.localhost {
+        reverse_proxy eval-skills:15500
+      }
+
+      :80 {
+        respond 404
+      }
+
 volumes:
-  node_modules: {}
-  yarn_cache: {}
+  eval_skills_app_node_modules: {}
+  eval_skills_moon_cache: {}
+  eval_skills_node_modules: {}
   moon_cache: {}
+  node_modules: {}
   site_cache: {}
-  site_public: {}
   site_node_modules: {}
+  site_public: {}
+  yarn_cache: {}
